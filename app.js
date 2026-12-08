@@ -28,8 +28,32 @@
       .replace(/\b(?:penicillin|amoxicillin|aspirin|sulfa)\s+(?:rash|hives|allergy)\b/gi, " ");
   }
 
+  const COMPILED_MED_CACHE = new WeakMap();
+  const KEYWORD_REGEX_CACHE = new Map();
+
+  function getCompiledMeds(db) {
+    if (COMPILED_MED_CACHE.has(db)) return COMPILED_MED_CACHE.get(db);
+    const compiled = Object.entries(db.MEDICATIONS).map(([key, info]) => ({
+      key,
+      generic: info.generic,
+      drugClass: info.drugClass,
+      aliases: info.aliases.map((alias) => ({
+        alias,
+        pattern: new RegExp(`(^|[^a-z0-9])(${escapeRegex(alias)})(?=$|[^a-z0-9])`, "gi")
+      }))
+    }));
+    COMPILED_MED_CACHE.set(db, compiled);
+    return compiled;
+  }
+
   function hasNonNegatedKeyword(lowerText, keyword) {
-    const pattern = new RegExp(escapeRegex(keyword.toLowerCase()), "gi");
+    const key = keyword.toLowerCase();
+    let pattern = KEYWORD_REGEX_CACHE.get(key);
+    if (!pattern) {
+      pattern = new RegExp(escapeRegex(key), "gi");
+      KEYWORD_REGEX_CACHE.set(key, pattern);
+    }
+    pattern.lastIndex = 0;
     let match;
     while ((match = pattern.exec(lowerText)) !== null) {
       const prefix = lowerText.slice(Math.max(0, match.index - 32), match.index);
@@ -55,12 +79,12 @@
     if (!source) return [];
     const found = [];
 
-    for (const [key, info] of Object.entries(db.MEDICATIONS)) {
+    for (const entry of getCompiledMeds(db)) {
       const evidenceParts = [];
       let detectedDose = "";
 
-      for (const alias of info.aliases) {
-        const pattern = new RegExp(`(^|[^a-z0-9])(${escapeRegex(alias)})(?=$|[^a-z0-9])`, "gi");
+      for (const { alias, pattern } of entry.aliases) {
+        pattern.lastIndex = 0;
         let match;
         let hasPositiveMention = false;
 
@@ -85,9 +109,9 @@
 
       if (evidenceParts.length > 0) {
         found.push({
-          key,
-          generic: info.generic,
-          drugClass: info.drugClass,
+          key: entry.key,
+          generic: entry.generic,
+          drugClass: entry.drugClass,
           matchedEvidence: evidenceParts.join(", ") + (detectedDose ? ` (${detectedDose})` : "")
         });
       }
@@ -358,6 +382,7 @@
     recognition: null,
     isRecording: false,
     isSpeaking: false,
+    activeSpeakBtn: null,
     lastReportText: "",
     lastSpeakSummary: ""
   };
@@ -503,8 +528,8 @@
     els.printCardBtn.addEventListener("click", () => window.print());
     els.copyScriptBtn.addEventListener("click", () => copyText(els.dispatcherScript.textContent, els.copyScriptBtn));
     els.copyCardBtn.addEventListener("click", () => copyText(state.lastReportText, els.copyCardBtn));
-    els.speakPlanBtn.addEventListener("click", () => toggleSpeak(state.lastSpeakSummary, els.speakPlanBtn, "Read Plan Aloud"));
-    els.speakScriptBtn.addEventListener("click", () => toggleSpeak(els.dispatcherScript.textContent, els.speakScriptBtn, "Read Script"));
+    els.speakPlanBtn.addEventListener("click", () => toggleSpeak(state.lastSpeakSummary, els.speakPlanBtn));
+    els.speakScriptBtn.addEventListener("click", () => toggleSpeak(els.dispatcherScript.textContent, els.speakScriptBtn));
 
     els.gpsHospitalBtn.addEventListener("click", findHospitalsByGPS);
     els.searchHospitalBtn.addEventListener("click", findHospitalsByCity);
@@ -553,6 +578,7 @@
       window.speechSynthesis.cancel();
     }
     state.isSpeaking = false;
+    state.activeSpeakBtn = null;
     if (els.speakPlanBtn) {
       els.speakPlanBtn.textContent = "Read Plan Aloud";
       els.speakPlanBtn.setAttribute("aria-pressed", "false");
@@ -562,25 +588,26 @@
     }
   }
 
-  function toggleSpeak(text, btn, defaultLabel) {
+  function toggleSpeak(text, btn) {
     if (!("speechSynthesis" in window)) {
       btn.textContent = "TTS unsupported";
       return;
     }
-    if (state.isSpeaking) {
+    if (state.isSpeaking && state.activeSpeakBtn === btn) {
       stopSpeech();
       return;
     }
     const cleanText = (text || "").trim();
     if (!cleanText) return;
 
-    window.speechSynthesis.cancel();
+    stopSpeech();
     const utter = new SpeechSynthesisUtterance(cleanText);
     utter.rate = 0.96;
     utter.onend = () => stopSpeech();
     utter.onerror = () => stopSpeech();
 
     state.isSpeaking = true;
+    state.activeSpeakBtn = btn;
     btn.textContent = "Stop Audio";
     if (btn === els.speakPlanBtn) btn.setAttribute("aria-pressed", "true");
     window.speechSynthesis.speak(utter);

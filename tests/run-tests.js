@@ -182,6 +182,10 @@ test("Security & GitHub Pages readiness audit (no innerHTML, no eval, CSP presen
 
   assert(fs.existsSync(path.join(rootDir, ".nojekyll")), ".nojekyll required for GitHub Pages");
   assert(fs.existsSync(path.join(rootDir, "favicon.svg")), "favicon.svg required");
+  assert(html.includes("tesseract.js@5.1.1/dist/tesseract.min.js"), "Tesseract CDN script should be version-pinned");
+
+  const css = fs.readFileSync(path.join(rootDir, "styles.css"), "utf8");
+  assert(css.includes("--btn-primary-bg: #2563eb"), "Dark-mode primary button contrast token required");
 
   // Verify all local ./ references in index.html exist on disk
   const localRefs = [...html.matchAll(/(?:href|src)="\.\/([^"]+)"/g)].map((m) => m[1]);
@@ -199,6 +203,43 @@ test("Security & GitHub Pages readiness audit (no innerHTML, no eval, CSP presen
   for (const id of expectedIds) {
     assert(html.includes(`id="${id}"`), `Missing DOM element id="${id}" in index.html`);
   }
+});
+
+test("Empty input & regex cache repeatability safety", () => {
+  const emptyExt = engine.extractOffline({}, db);
+  const emptyVer = engine.verifyClinicalCase(emptyExt, "US", db);
+  assert.strictEqual(emptyVer.urgencyTier, "GREEN");
+  assert.strictEqual(emptyVer.alerts.length, 0);
+
+  // Repeat multiple calls to ensure cached /g regex lastIndex resets properly
+  const text = "Ventolin 2 puffs q4h, Augmentin 5mL BID, Digoxin 125 mcg daily, Amiodarone 200mg";
+  const first = engine.matchMedicationsInText(text, db);
+  const second = engine.matchMedicationsInText(text, db);
+  assert.deepStrictEqual(first, second);
+  assert(first.some((m) => m.key === "albuterol" && /2 puffs q4h/i.test(m.matchedEvidence)));
+  assert(first.some((m) => m.key === "digoxin" && /125 mcg/i.test(m.matchedEvidence)));
+  const ver = engine.verifyClinicalCase(
+    { ...emptyExt, medications: first, combinedText: text, hazardText: text },
+    "US",
+    db
+  );
+  assert(ver.alerts.some((a) => a.id === "DDI_DIGOXIN_AMIO_LASIX"));
+});
+
+test("Compact QR payload stays <= 225 bytes even with all medications present", () => {
+  const allMeds = Object.entries(db.MEDICATIONS).map(([key, info]) => ({
+    key,
+    generic: info.generic,
+    drugClass: info.drugClass,
+    matchedEvidence: info.aliases[0]
+  }));
+  const payload = engine.buildCompactQrPayload(
+    { patientAge: "80", patientSex: "Female", allergies: ["Penicillin", "Sulfa"], medications: allMeds },
+    { urgencyTier: "RED", emergencyNumber: "911", alerts: [{ id: "DDI_NITRATE_PDE5" }] }
+  );
+  assert(payload.length <= 225);
+  const matrixRes = qr.generateMatrix(payload);
+  assert(matrixRes.version >= 1 && matrixRes.version <= 10);
 });
 
 console.log(`\nALL ${passed} TESTS PASSED SUCCESSFULLY.`);

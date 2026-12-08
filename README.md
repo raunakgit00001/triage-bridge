@@ -40,11 +40,12 @@ Runs **100% free ($0)** with zero paid APIs, and supports an optional **Google A
 
 ## Deploy Live on GitHub Pages (`username.github.io`)
 
-1. Push all files (`index.html`, `styles.css`, `app.js`, `clinical-db.js`, `qr-svg.js`, `favicon.svg`, `.nojekyll`, `tests/`, `.github/`) to a public GitHub repository (e.g. `triage-bridge`).
-2. Open your repository on GitHub → **Settings** → **Pages**.
-3. Under **Build and deployment**, set **Source** to **Deploy from a branch**, select **`main`** and folder **`/ (root)`**, then click **Save**.
-4. Wait ~1 minute—your live HTTPS app will be available at:
-   `https://<your-username>.github.io/<your-repo-name>/`
+* **Repository:** https://github.com/raunakgit00001/triage-bridge
+* **GitHub Pages URL (after enabling Pages below):** https://raunakgit00001.github.io/triage-bridge/
+
+1. Open **Settings → Pages** in `raunakgit00001/triage-bridge`.
+2. Under **Build and deployment**, set **Source** to **Deploy from a branch**, select **`main`** and folder **`/ (root)`**, then click **Save**.
+3. Wait ~1 minute—your live HTTPS app will be available at `https://raunakgit00001.github.io/triage-bridge/`.
 
 ---
 

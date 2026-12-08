@@ -5,8 +5,10 @@
   --border: #2a3e63;
   --text: #f1f5f9;
   --muted: #b0c0db;
-  --accent: #3b82f6;
-  --accent-hover: #2563eb;
+  --accent: #60a5fa;
+  --accent-hover: #3b82f6;
+  --btn-primary-bg: #2563eb;
+  --btn-primary-hover: #1d4ed8;
   --danger: #f87171;
   --danger-bg: rgba(239, 68, 68, 0.16);
   --warn: #fbbf24;
@@ -34,6 +36,8 @@ html[data-theme="light"] {
   --muted: #334155;
   --accent: #1d4ed8;
   --accent-hover: #1e40af;
+  --btn-primary-bg: #1d4ed8;
+  --btn-primary-hover: #1e40af;
   --danger: #b91c1c;
   --danger-bg: #fef2f2;
   --warn: #b45309;
@@ -63,7 +67,7 @@ body {
   position: absolute;
   left: -9999px;
   top: 8px;
-  background: var(--accent);
+  background: var(--btn-primary-bg);
   color: #ffffff;
   padding: 10px 16px;
   border-radius: 8px;
@@ -285,12 +289,12 @@ select {
 }
 
 .btn-primary {
-  background: var(--accent);
+  background: var(--btn-primary-bg);
   color: #ffffff;
 }
 
 .btn-primary:hover {
-  background: var(--accent-hover);
+  background: var(--btn-primary-hover);
 }
 
 .btn-primary:disabled {
