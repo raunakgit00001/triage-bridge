@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark" data-text-size="normal">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="referrer" content="no-referrer" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net blob:; style-src 'self'; img-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'self' https://cdn.jsdelivr.net https://tessdata.projectnaptha.com https://generativelanguage.googleapis.com https://nominatim.openstreetmap.org https://overpass-api.de https://api.open-meteo.com; object-src 'none'; base-uri 'self'; form-action 'self';"
+  />
+  <meta name="description" content="TriageBridge converts messy voice, photos, weather, traffic alerts, and medical history into verified life-saving ER handoff actions." />
+  <title>TriageBridge — Messy Real-World Chaos to Verified ER Action</title>
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+  <link rel="stylesheet" href="./styles.css" />
+  <script defer src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" crossorigin="anonymous"></script>
+  <script defer src="./qr-svg.js"></script>
+  <script defer src="./clinical-db.js"></script>
+  <script defer src="./app.js"></script>
+</head>
+<body>
+  <a class="skip-link no-print" href="#mainContent">Skip to main workspace</a>
+
+  <header class="topbar no-print">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">+</div>
+        <div>
+          <h1>TriageBridge</h1>
+          <p class="subtitle">Universal Bridge: Messy Voice, Photos, Weather &amp; Medical History &rarr; Verified ER Actions</p>
+        </div>
+      </div>
+      <div class="topbar-actions" role="toolbar" aria-label="Display and accessibility controls">
+        <span class="pill pill-safe" title="All drug, allergy, and red-flag checks run deterministically locally">Deterministic Safety Layer</span>
+        <button id="textSizeToggle" class="btn btn-ghost" type="button" aria-pressed="false">
+          Easy Large Text
+        </button>
+        <button id="themeToggle" class="btn btn-ghost" type="button" aria-pressed="false">
+          Light Mode
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div class="safety-strip no-print" role="note">
+    <strong>Emergency Notice:</strong> In a life-threatening emergency, call emergency services immediately. TriageBridge bridges messy inputs into an ER handoff &amp; decision-support summary—all drug, allergy, and hazard alerts are checked deterministically against curated rules.
+  </div>
+
+  <main id="mainContent" class="workspace" tabindex="-1">
+    <!-- LEFT COLUMN: UNSTRUCTURED REAL-WORLD INTAKE -->
+    <section class="panel intake-panel no-print" aria-labelledby="intakeHeading">
+      <div class="panel-header">
+        <h2 id="intakeHeading">1. Messy Real-World Input</h2>
+        <button id="clearAllBtn" class="btn btn-ghost btn-sm" type="button">Reset All</button>
+      </div>
+
+      <!-- 1-Click Messy Demo Scenarios -->
+      <div class="block">
+        <div class="block-label" id="demoChipsLabel">Try Instantly (1-Click Realistic Messy Cases)</div>
+        <div id="demoChips" class="chip-grid" role="group" aria-labelledby="demoChipsLabel"></div>
+      </div>
+
+      <!-- Step A: Voice / Frantic Description -->
+      <div class="block">
+        <div class="label-row">
+          <label for="voiceInput">Step A &bull; Voice or Emergency Situation</label>
+          <div class="voice-controls">
+            <select id="voiceLang" class="select-sm" aria-label="Voice dictation language">
+              <option value="en-US">English (US)</option>
+              <option value="en-IN">English (India)</option>
+              <option value="en-GB">English (UK)</option>
+              <option value="hi-IN">Hindi (hi-IN)</option>
+              <option value="es-ES">Spanish (es-ES)</option>
+            </select>
+            <button id="voiceBtn" class="btn btn-voice" type="button" aria-pressed="false">
+              <span class="rec-dot" aria-hidden="true"></span>
+              <span id="voiceBtnLabel">Dictate Voice</span>
+            </button>
+          </div>
+        </div>
+        <textarea
+          id="voiceInput"
+          rows="4"
+          maxlength="8000"
+          placeholder="Speak or type what is happening right now... e.g. 'My dad 68 is clutching his chest, took Viagra earlier, reaching for Nitrostat!'"
+        ></textarea>
+        <p id="voiceStatus" class="helper-text" aria-live="polite"></p>
+      </div>
+
+      <!-- Step B: Photo / Document Upload + Messy Medical History -->
+      <div class="block">
+        <div class="label-row">
+          <label for="messyNotes">Step B &bull; Messy Medical Stack (Pill Photos, Prescriptions, Discharge Notes)</label>
+          <span id="ocrStatus" class="helper-badge" aria-live="polite">Ready</span>
+        </div>
+
+        <div id="dropZone" class="drop-zone" tabindex="0" role="button" aria-label="Upload prescription photos or medical text files">
+          <input id="fileInput" type="file" accept="image/png,image/jpeg,image/webp,image/gif,.txt,.csv,.json" multiple hidden />
+          <div class="drop-zone-text">
+            <strong>Drop pill-bottle or discharge photos here</strong> or <span class="link-like">choose files</span>
+            <small>Max 5 files (images up to 10 MB). Offline OCR (Tesseract.js) runs locally in your browser; Gemini Mode also inspects photos directly.</small>
+          </div>
+        </div>
+        <div id="attachmentList" class="attachment-list" aria-live="polite"></div>
+
+        <textarea
+          id="messyNotes"
+          rows="4"
+          maxlength="15000"
+          placeholder="Paste crumpled pill labels, WhatsApp fragments, or hospital discharge summaries here..."
+        ></textarea>
+      </div>
+
+      <!-- Step C: Weather, Traffic & News Hazard Context -->
+      <div class="block">
+        <div class="label-row">
+          <label for="hazardContext">Step C &bull; Live Weather, Traffic &amp; Local News Alerts (Optional)</label>
+          <button id="liveWeatherBtn" class="btn btn-ghost btn-sm" type="button" title="Uses free Open-Meteo API with no key">
+            Add Live Weather
+          </button>
+        </div>
+        <textarea
+          id="hazardContext"
+          rows="2"
+          maxlength="2000"
+          placeholder="e.g. '41C heatwave, power outage, Elm St bridge flooded / heavy traffic'"
+        ></textarea>
+        <p id="weatherStatus" class="helper-text" aria-live="polite"></p>
+      </div>
+
+      <!-- Step D: Patient Context -->
+      <div class="block context-grid">
+        <div>
+          <label for="patientAge">Age</label>
+          <input id="patientAge" type="text" maxlength="12" placeholder="e.g. 68" />
+        </div>
+        <div>
+          <label for="patientSex">Sex</label>
+          <select id="patientSex">
+            <option value="">Unknown</option>
+            <option value="Male">Male</option>
+            <option value="Female">Female</option>
+            <option value="Other">Other</option>
+          </select>
+        </div>
+        <div>
+          <label for="patientAllergies">Known Allergies</label>
+          <input id="patientAllergies" type="text" maxlength="300" placeholder="e.g. Penicillin, Sulfa" />
+        </div>
+        <div>
+          <label for="regionSelect">Emergency Region</label>
+          <select id="regionSelect"></select>
+        </div>
+      </div>
+
+      <!-- Zero-Cost AI Mode Switcher -->
+      <div class="block engine-box">
+        <div class="label-row">
+          <span class="block-label">Intelligence Mode ($0 Setup)</span>
+          <span class="pill pill-info" id="activeModeBadge">Offline Verified Engine</span>
+        </div>
+        <div class="mode-tabs" role="radiogroup" aria-label="Processing engine mode">
+          <label class="mode-option">
+            <input type="radio" name="engineMode" value="offline" checked />
+            <span>
+              <strong>Offline Engine ($0, No Key)</strong>
+              <small>Instant local NLP + browser OCR + verified clinical rules</small>
+            </span>
+          </label>
+          <label class="mode-option">
+            <input type="radio" name="engineMode" value="gemini" />
+            <span>
+              <strong>Gemini Free Tier (AI Studio Key)</strong>
+              <small>Multimodal Gemini extraction + deterministic verification</small>
+            </span>
+          </label>
+        </div>
+
+        <div id="geminiConfig" class="gemini-config hidden">
+          <div class="gemini-fields">
+            <div>
+              <label for="geminiKey">Google AI Studio Key (Free Tier, session-only)</label>
+              <div class="key-input-row">
+                <input id="geminiKey" type="password" autocomplete="off" spellcheck="false" placeholder="Paste AIza... key (memory only)" />
+                <button id="clearKeyBtn" class="btn btn-ghost btn-sm" type="button">Clear</button>
+              </div>
+            </div>
+            <div>
+              <label for="geminiModel">Gemini Model</label>
+              <input id="geminiModel" type="text" value="gemini-2.5-flash" maxlength="64" placeholder="e.g. gemini-2.5-flash" />
+            </div>
+          </div>
+          <p class="helper-text">
+            Get a free key at <code>aistudio.google.com</code> (no card required). Your key stays strictly in page memory, is never saved to disk, and if rate-limited TriageBridge falls back safely to the Offline Verified Engine.
+          </p>
+        </div>
+      </div>
+
+      <button id="analyzeBtn" class="btn btn-primary btn-lg" type="button">
+        Convert Chaos &rarr; Verified ER Action Plan
+      </button>
+      <p class="helper-text shortcut-hint">Tip: Press <code>Ctrl + Enter</code> to run, or <code>Esc</code> to stop voice/speech.</p>
+    </section>
+
+    <!-- RIGHT COLUMN: VERIFIED LIFE-SAVING ACTIONS -->
+    <section class="panel output-panel" aria-label="Verified ER Action Plan">
+      <div id="emptyState" class="empty-state no-print">
+        <div class="empty-icon" aria-hidden="true">&#9877;</div>
+        <h2>Ready to Convert Chaos into Action</h2>
+        <p>
+          Click any of the <strong>5 messy test cases</strong> on the left—or speak, paste notes, add weather/traffic alerts, or upload a pill photo—and press <strong>Convert Chaos &rarr; Verified ER Action Plan</strong>.
+        </p>
+        <div class="architecture-cards">
+          <div class="arch-card">
+            <strong>1. Multimodal Extraction</strong>
+            <span>Normalizes messy brand names (e.g. <em>Brufen &rarr; Ibuprofen</em>, <em>Coumadin &rarr; Warfarin</em>), dosages, allergies, and environmental hazards.</span>
+          </div>
+          <div class="arch-card">
+            <strong>2. Deterministic Verification</strong>
+            <span>Zero-hallucination rules catch fatal drug combos, allergy conflicts, head-bleed risks, and heatwave/flood advisories.</span>
+          </div>
+          <div class="arch-card">
+            <strong>3. Accessible ER Handoff</strong>
+            <span>Generates a printable 1-page ER Card, offline scannable QR code, read-aloud audio instructions, 20-sec call script, and nearby ERs.</span>
+          </div>
+        </div>
+      </div>
+
+      <div id="resultsContainer" class="results-container hidden">
+        <!-- Urgency Banner -->
+        <div id="urgencyBanner" class="urgency-banner" role="status" aria-live="assertive">
+          <div class="urgency-left">
+            <span id="urgencyTier" class="urgency-tier">IMMEDIATE EMERGENCY</span>
+            <h2 id="urgencyHeadline">Possible Acute Cardiac Emergency</h2>
+            <p id="provenanceNote" class="provenance-note"></p>
+          </div>
+          <div class="urgency-right">
+            <div class="urgency-call">
+              <span class="call-label">Emergency Line</span>
+              <strong id="emergencyNumberDisplay" class="call-number">911</strong>
+            </div>
+            <button id="speakPlanBtn" class="btn btn-ghost btn-sm no-print" type="button" aria-pressed="false">
+              Read Plan Aloud
+            </button>
+          </div>
+        </div>
+
+        <!-- Verified Clinical & Environmental Alerts -->
+        <div class="section-card">
+          <div class="section-head">
+            <h3>Verified Clinical &amp; Hazard Alerts</h3>
+            <span id="alertCountBadge" class="pill pill-danger">0 Alerts</span>
+          </div>
+          <div id="alertsList" class="alerts-list" aria-live="polite"></div>
+        </div>
+
+        <!-- 20-Second Emergency Call Script & Bystander Checklist -->
+        <div class="section-card">
+          <div class="section-head">
+            <h3>20-Second Dispatcher Script &amp; Immediate Actions</h3>
+            <div class="btn-row no-print">
+              <button id="speakScriptBtn" class="btn btn-ghost btn-sm" type="button">Read Script</button>
+              <button id="copyScriptBtn" class="btn btn-ghost btn-sm" type="button">Copy Script</button>
+            </div>
+          </div>
+          <blockquote id="dispatcherScript" class="script-box"></blockquote>
+          <div class="dos-donts">
+            <div class="do-box">
+              <h4>DO Right Now</h4>
+              <ul id="dosList"></ul>
+            </div>
+            <div class="dont-box">
+              <h4>DO NOT Do</h4>
+              <ul id="dontsList"></ul>
+            </div>
+          </div>
+        </div>
+
+        <!-- 1-Page Printable ER Handoff Card + Offline QR -->
+        <div id="erHandoffCard" class="section-card er-card">
+          <div class="section-head">
+            <div>
+              <h3>1-Page ER Handoff Packet</h3>
+              <p class="helper-text">Show or print this directly for paramedics and ER triage nurses.</p>
+            </div>
+            <div class="er-card-actions no-print">
+              <button id="copyCardBtn" class="btn btn-ghost btn-sm" type="button">Copy Text</button>
+              <button id="printCardBtn" class="btn btn-primary btn-sm" type="button">Print / Save PDF</button>
+            </div>
+          </div>
+
+          <div class="er-card-grid">
+            <div class="er-card-details">
+              <div class="meta-row">
+                <div><span>Patient:</span> <strong id="cardPatientMeta">Unknown</strong></div>
+                <div><span>Generated:</span> <strong id="cardTimestamp">--</strong></div>
+                <div><span>Allergies:</span> <strong id="cardAllergies" class="text-danger">None reported</strong></div>
+              </div>
+
+              <div class="sub-block">
+                <h4>Active / Suspected Medications (Normalized)</h4>
+                <table class="meds-table">
+                  <thead>
+                    <tr>
+                      <th>Generic Medication</th>
+                      <th>Matched Input / Dose</th>
+                      <th>Class</th>
+                    </tr>
+                  </thead>
+                  <tbody id="medsTableBody"></tbody>
+                </table>
+              </div>
+
+              <div class="sub-block">
+                <h4>Symptom, Notes &amp; Hazard Summary</h4>
+                <p id="cardSymptomSummary" class="summary-text"></p>
+              </div>
+            </div>
+
+            <div class="qr-box">
+              <div id="qrTarget" class="qr-target"></div>
+              <small>Offline QR: Scan at ER Triage for instant summary</small>
+            </div>
+          </div>
+        </div>
+
+        <!-- Nearest ER / Hospital Finder (OpenStreetMap - $0, No Key) -->
+        <div class="section-card no-print">
+          <div class="section-head">
+            <div>
+              <h3>Nearest Hospitals / ERs &amp; Weather Check ($0, No Key)</h3>
+              <p class="helper-text">Uses free public OpenStreetMap &amp; Open-Meteo services—no paid Maps API required.</p>
+            </div>
+          </div>
+          <div class="hospital-controls">
+            <button id="gpsHospitalBtn" class="btn btn-ghost btn-sm" type="button">Use My GPS</button>
+            <input id="cityInput" type="text" maxlength="120" placeholder="Or enter city / neighborhood (e.g. Austin, TX or Bengaluru)" aria-label="City or neighborhood for ER search" />
+            <button id="searchHospitalBtn" class="btn btn-primary btn-sm" type="button">Find ERs</button>
+          </div>
+          <div id="hospitalStatus" class="helper-text" aria-live="polite"></div>
+          <ul id="hospitalList" class="hospital-list"></ul>
+        </div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
